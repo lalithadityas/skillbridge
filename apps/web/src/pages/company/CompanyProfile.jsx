@@ -1,7 +1,12 @@
 import { useState, useEffect } from 'react';
-import { Mail, Phone, Globe, MapPin, Edit3, Save, X } from 'lucide-react';
+import { Mail, Phone, Globe, MapPin, Edit3, Save, X, Building2, ShieldCheck } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useCompanyProfile } from '@/hooks/useData';
+import { companyApi } from '@/api';
+import { queryKeys } from '@/utils/constants';
+import { useAuth } from '@/hooks/useAuth';
 import PageQueryState from '@/components/shared/PageQueryState';
+import VerificationBadge from '@/components/shared/VerificationBadge';
 import { useToast } from '@/components/ui/Toast';
 import Card, { CardBody } from '@/components/ui/Card';
 import Button from '@/components/ui/Button';
@@ -11,95 +16,252 @@ import Input from '@/components/ui/Input';
 
 export default function CompanyProfile() {
   const toast = useToast();
+  const queryClient = useQueryClient();
+  const { updateUser } = useAuth();
   const { data: companyProfile, isLoading, isError, error, refetch } = useCompanyProfile();
+
   const [editOpen, setEditOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [errors, setErrors] = useState({});
   const [form, setForm] = useState({
-    name: '', email: '', phone: '',
-    website: '', industry: '', size: '',
-    location: '', description: '',
+    name: '',
+    industry: '',
+    description: '',
+    location: '',
+    website: '',
+    contactEmail: '',
+    contactPhone: '',
   });
 
   useEffect(() => {
     if (!companyProfile) return;
     setForm({
-      name: companyProfile.name, email: companyProfile.email, phone: companyProfile.phone,
-      website: companyProfile.website, industry: companyProfile.industry, size: companyProfile.size,
-      location: companyProfile.location, description: companyProfile.description,
+      name: companyProfile.name || '',
+      industry: companyProfile.industry || '',
+      description: companyProfile.description || '',
+      location: companyProfile.location || '',
+      website: companyProfile.website || '',
+      contactEmail: companyProfile.contactEmail || '',
+      contactPhone: companyProfile.contactPhone || '',
     });
   }, [companyProfile]);
 
-  const handleSave = () => { toast.success('Company profile updated!'); setEditOpen(false); };
+  const handleSave = async () => {
+    if (!form.name.trim()) {
+      setErrors({ name: 'Company name is required' });
+      return;
+    }
+    setSaving(true);
+    setErrors({});
+    try {
+      const updated = await companyApi.updateProfile({
+        name: form.name.trim(),
+        industry: form.industry.trim() || null,
+        description: form.description.trim() || null,
+        location: form.location.trim() || null,
+        website: form.website.trim() || null,
+        contactEmail: form.contactEmail.trim() || null,
+        contactPhone: form.contactPhone.trim() || null,
+      });
+      updateUser({ name: updated.name });
+      await queryClient.invalidateQueries({ queryKey: queryKeys.company.profile });
+      toast.success('Company profile updated successfully.');
+      setEditOpen(false);
+    } catch (err) {
+      setErrors(err.fieldErrors || {});
+      toast.error(err.message || 'Failed to update company profile.');
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
-    <PageQueryState isLoading={isLoading} isError={isError} error={error} onRetry={refetch}>
-      <div>
-        <div className="flex items-center justify-between mb-8" style={{ flexWrap: 'wrap', gap: 'var(--space-4)' }}>
-          <div>
-            <h1 style={{ fontSize: 'var(--text-3xl)', fontWeight: 800 }}>Company Profile</h1>
-            <p style={{ color: 'var(--text-secondary)', marginTop: 'var(--space-2)' }}>Manage your company information</p>
-          </div>
-          <Button variant="primary" icon={Edit3} onClick={() => setEditOpen(true)}>Edit Profile</Button>
-        </div>
-
-        <Card className="animate-fade-in-up mb-6">
-          <CardBody>
-            <div className="flex items-start gap-4" style={{ flexWrap: 'wrap' }}>
-              <div style={{ width: 80, height: 80, borderRadius: 'var(--radius-lg)', background: 'linear-gradient(135deg, var(--primary-100), var(--secondary-100))', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 'var(--text-3xl)', fontWeight: 800, color: 'var(--primary-700)' }}>{companyProfile?.logo}</div>
-              <div style={{ flex: 1 }}>
-                <h2 style={{ fontSize: 'var(--text-2xl)', fontWeight: 800 }}>{companyProfile?.name}</h2>
-                <div className="flex items-center gap-3 mt-2 flex-wrap">
-                  <Badge variant="primary">{companyProfile?.industry}</Badge>
-                  <Badge variant="gray">{companyProfile?.size} employees</Badge>
-                  <Badge variant="accent">Founded {companyProfile?.founded}</Badge>
-                </div>
-                <p className="text-sm text-secondary mt-4" style={{ lineHeight: 1.7, maxWidth: 600 }}>{companyProfile?.description}</p>
-              </div>
+    <PageQueryState isLoading={isLoading} isError={isError} error={error} onRetry={refetch} skeleton="cards">
+      {companyProfile && (
+        <div>
+          <div className="flex items-center justify-between mb-8 flex-wrap gap-4">
+            <div>
+              <h1 className="text-3xl font-extrabold text-slate-900">Company Profile</h1>
+              <p className="text-sm text-slate-600 mt-1">
+                Manage your corporate identity, contact details, and trust verification status
+              </p>
             </div>
-          </CardBody>
-        </Card>
+            <Button variant="primary" icon={Edit3} onClick={() => setEditOpen(true)}>
+              Edit Profile
+            </Button>
+          </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--space-6)' }}>
-          <Card className="animate-fade-in-up delay-1">
+          <Card className="mb-6">
             <CardBody>
-              <h3 className="card-title mb-6">Contact Information</h3>
-              <div className="flex flex-col gap-4">
-                <div className="flex items-center gap-3"><Mail size={18} style={{ color: 'var(--text-tertiary)' }} /><div><div className="text-xs text-tertiary font-semibold">EMAIL</div><div className="text-sm font-semibold">{form.email}</div></div></div>
-                <div className="flex items-center gap-3"><Phone size={18} style={{ color: 'var(--text-tertiary)' }} /><div><div className="text-xs text-tertiary font-semibold">PHONE</div><div className="text-sm font-semibold">{form.phone}</div></div></div>
-                <div className="flex items-center gap-3"><Globe size={18} style={{ color: 'var(--text-tertiary)' }} /><div><div className="text-xs text-tertiary font-semibold">WEBSITE</div><div className="text-sm font-semibold">{form.website}</div></div></div>
-                <div className="flex items-center gap-3"><MapPin size={18} style={{ color: 'var(--text-tertiary)' }} /><div><div className="text-xs text-tertiary font-semibold">LOCATION</div><div className="text-sm font-semibold">{form.location}</div></div></div>
+              <div className="flex items-start gap-5 flex-wrap">
+                <div className="w-20 h-20 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center text-3xl font-extrabold flex-shrink-0">
+                  {companyProfile.name?.charAt(0).toUpperCase() || <Building2 size={32} />}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-3 flex-wrap">
+                    <h2 className="text-2xl font-extrabold text-slate-900">{companyProfile.name}</h2>
+                    <VerificationBadge status={companyProfile.verificationStatus} />
+                  </div>
+                  <div className="flex items-center gap-2 mt-2 flex-wrap">
+                    {companyProfile.industry && <Badge variant="primary">{companyProfile.industry}</Badge>}
+                    {companyProfile.location && <Badge variant="gray">{companyProfile.location}</Badge>}
+                  </div>
+                  <p className="text-sm text-slate-600 mt-4 leading-relaxed max-w-3xl">
+                    {companyProfile.description || 'Add a company overview so students and colleges understand your engineering culture and domains.'}
+                  </p>
+                </div>
               </div>
             </CardBody>
           </Card>
-          <Card className="animate-fade-in-up delay-2">
-            <CardBody>
-              <h3 className="card-title mb-6">Company Details</h3>
-              <div className="flex flex-col gap-4">
-                <div><div className="text-xs text-tertiary font-semibold">INDUSTRY</div><div className="text-sm font-semibold">{form.industry}</div></div>
-                <div><div className="text-xs text-tertiary font-semibold">COMPANY SIZE</div><div className="text-sm font-semibold">{form.size} employees</div></div>
-                <div><div className="text-xs text-tertiary font-semibold">FOUNDED</div><div className="text-sm font-semibold">{companyProfile?.founded}</div></div>
-              </div>
-            </CardBody>
-          </Card>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <Card>
+              <CardBody>
+                <h3 className="card-title mb-5">Contact & Location</h3>
+                <div className="flex flex-col gap-4">
+                  <div className="flex items-center gap-3">
+                    <Mail size={18} className="text-slate-400" />
+                    <div>
+                      <div className="text-xs font-semibold text-slate-400">CONTACT EMAIL</div>
+                      <div className="text-sm font-semibold text-slate-900">
+                        {companyProfile.contactEmail || 'Not specified'}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <Phone size={18} className="text-slate-400" />
+                    <div>
+                      <div className="text-xs font-semibold text-slate-400">CONTACT PHONE</div>
+                      <div className="text-sm font-semibold text-slate-900">
+                        {companyProfile.contactPhone || 'Not specified'}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <Globe size={18} className="text-slate-400" />
+                    <div>
+                      <div className="text-xs font-semibold text-slate-400">WEBSITE</div>
+                      <div className="text-sm font-semibold text-slate-900">
+                        {companyProfile.website ? (
+                          <a href={companyProfile.website} target="_blank" rel="noreferrer" className="text-indigo-600 hover:underline">
+                            {companyProfile.website}
+                          </a>
+                        ) : (
+                          'Not specified'
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <MapPin size={18} className="text-slate-400" />
+                    <div>
+                      <div className="text-xs font-semibold text-slate-400">OFFICE LOCATION</div>
+                      <div className="text-sm font-semibold text-slate-900">
+                        {companyProfile.location || 'Not specified'}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </CardBody>
+            </Card>
+
+            <Card>
+              <CardBody>
+                <div className="flex items-center gap-2 mb-4">
+                  <ShieldCheck size={18} className="text-indigo-600" />
+                  <h3 className="card-title">Platform Trust Verification</h3>
+                </div>
+                <div className="mb-4">
+                  <VerificationBadge status={companyProfile.verificationStatus} />
+                </div>
+                <p className="text-sm text-slate-600 leading-relaxed">
+                  Verified status is granted by a SkillBridge Platform Administrator after reviewing your organization details. Verified employers display a trust badge on all published opportunities.
+                </p>
+              </CardBody>
+            </Card>
+          </div>
+
+          <Modal
+            open={editOpen}
+            onClose={() => setEditOpen(false)}
+            title="Edit Company Profile"
+            size="lg"
+            footer={
+              <>
+                <Button variant="ghost" icon={X} onClick={() => setEditOpen(false)}>
+                  Cancel
+                </Button>
+                <Button variant="primary" icon={Save} loading={saving} onClick={handleSave}>
+                  Save Changes
+                </Button>
+              </>
+            }
+          >
+            <Input
+              label="Company Name"
+              name="name"
+              required
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              error={errors.name}
+            />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <Input
+                label="Industry Sector"
+                name="industry"
+                placeholder="e.g. Cloud & Software"
+                value={form.industry}
+                onChange={(e) => setForm({ ...form, industry: e.target.value })}
+                error={errors.industry}
+              />
+              <Input
+                label="Office Location"
+                name="location"
+                placeholder="e.g. Bengaluru, India"
+                value={form.location}
+                onChange={(e) => setForm({ ...form, location: e.target.value })}
+                error={errors.location}
+              />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <Input
+                label="Contact Email"
+                name="contactEmail"
+                type="email"
+                placeholder="careers@company.com"
+                value={form.contactEmail}
+                onChange={(e) => setForm({ ...form, contactEmail: e.target.value })}
+                error={errors.contactEmail}
+              />
+              <Input
+                label="Contact Phone"
+                name="contactPhone"
+                placeholder="+91 80 1234 5678"
+                value={form.contactPhone}
+                onChange={(e) => setForm({ ...form, contactPhone: e.target.value })}
+                error={errors.contactPhone}
+              />
+            </div>
+            <Input
+              label="Website URL"
+              name="website"
+              placeholder="https://company.com"
+              value={form.website}
+              onChange={(e) => setForm({ ...form, website: e.target.value })}
+              error={errors.website}
+            />
+            <Input
+              label="Company Description"
+              name="description"
+              type="textarea"
+              placeholder="Describe your company mission, engineering teams, and products..."
+              value={form.description}
+              onChange={(e) => setForm({ ...form, description: e.target.value })}
+              error={errors.description}
+            />
+          </Modal>
         </div>
-
-        <Modal open={editOpen} onClose={() => setEditOpen(false)} title="Edit Company Profile" size="lg"
-          footer={<><Button variant="ghost" icon={X} onClick={() => setEditOpen(false)}>Cancel</Button><Button variant="primary" icon={Save} onClick={handleSave}>Save Changes</Button></>}>
-          <Input label="Company Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-          <Input label="Email" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--space-4)' }}>
-            <Input label="Phone" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
-            <Input label="Website" value={form.website} onChange={(e) => setForm({ ...form, website: e.target.value })} />
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--space-4)' }}>
-            <Input label="Industry" value={form.industry} onChange={(e) => setForm({ ...form, industry: e.target.value })} />
-            <Input label="Company Size" value={form.size} onChange={(e) => setForm({ ...form, size: e.target.value })} />
-          </div>
-          <Input label="Location" value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} />
-          <Input label="Description" type="textarea" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
-        </Modal>
-
-        <style>{`@media (max-width: 768px) { div[style*="grid-template-columns: 1fr 1fr"] { grid-template-columns: 1fr !important; } }`}</style>
-      </div>
+      )}
     </PageQueryState>
   );
 }

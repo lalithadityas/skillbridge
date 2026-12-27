@@ -1,93 +1,210 @@
-import { Target, TrendingUp, AlertTriangle, Sparkles } from 'lucide-react';
+import { useState, useMemo } from 'react';
+import { Target, AlertTriangle, Lightbulb, Users, Briefcase } from 'lucide-react';
+import {
+  ResponsiveContainer,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  Tooltip,
+  CartesianGrid,
+  Legend,
+} from 'recharts';
 import { useCollegeSkillGaps } from '@/hooks/useData';
 import PageQueryState from '@/components/shared/PageQueryState';
+import DisclaimerBanner from '@/components/shared/DisclaimerBanner';
 import Card, { CardBody } from '@/components/ui/Card';
 import Badge from '@/components/ui/Badge';
-import ProgressBar from '@/components/ui/ProgressBar';
+import EmptyState from '@/components/ui/EmptyState';
+import { getGapSeverityMeta } from '@/utils/formatters';
 
 export default function SkillGapAnalysis() {
-  const { data: skillGapAnalytics, isLoading, isError, error, refetch } = useCollegeSkillGaps();
+  const [severityFilter, setSeverityFilter] = useState('');
 
-  const highDemandLowAvailability = skillGapAnalytics?.highDemandLowAvailability || [];
-  const highAvailability = skillGapAnalytics?.highAvailability || [];
-  const emergingSkills = skillGapAnalytics?.emergingSkills || [];
-  const topSkillGaps = skillGapAnalytics?.topSkillGaps || [];
+  const { data: dashboard, isLoading, isError, error, refetch } = useCollegeSkillGaps({
+    severity: severityFilter || undefined,
+  });
+
+  const gaps = useMemo(() => dashboard?.gaps || [], [dashboard]);
+  const highGaps = useMemo(() => gaps.filter((g) => g.severity === 'HIGH'), [gaps]);
+  const moderateGaps = useMemo(() => gaps.filter((g) => g.severity === 'MODERATE'), [gaps]);
+
+  const chartData = useMemo(
+    () =>
+      gaps.slice(0, 12).map((g) => ({
+        name: g.skillName,
+        demand: Number(Number(g.demandPercent).toFixed(1)),
+        availability: Number(Number(g.availabilityPercent).toFixed(1)),
+      })),
+    [gaps],
+  );
 
   return (
-    <PageQueryState isLoading={isLoading} isError={isError} error={error} onRetry={refetch}>
-      <div>
-        <div className="mb-8">
-          <h1 style={{ fontSize: 'var(--text-3xl)', fontWeight: 800 }}>Skill Gap Analytics</h1>
-          <p style={{ color: 'var(--text-secondary)', marginTop: 'var(--space-2)' }}>Industry requirements vs student skills</p>
+    <div>
+      <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-extrabold text-slate-900">Institutional Skill Gap Analysis</h1>
+          <p className="text-sm text-slate-600 mt-1">
+            Comparing platform-wide industry demand against your college&apos;s student skill availability (Gap = Demand % − Availability %)
+          </p>
         </div>
 
-        <Card className="mb-6 animate-fade-in-up"><CardBody>
-          <div className="flex items-center gap-2 mb-6"><Target size={18} style={{ color: 'var(--error-600)' }} /><h3 className="card-title">Top Skill Gaps</h3></div>
-          <div className="h-bar-chart">
-            {topSkillGaps.map((g) => (
-              <div key={g.skill} className="h-bar-item">
-                <div className="h-bar-label" style={{ width: 140 }}>{g.skill}</div>
-                <div className="h-bar-track">
-                  <div className="h-bar-fill" style={{ width: `${g.gap}%`, background: 'linear-gradient(90deg, var(--error-500), var(--error-600))' }} />
-                </div>
-                <div className="h-bar-value" style={{ color: 'var(--error-600)' }}>{g.gap}% gap</div>
-              </div>
-            ))}
-          </div>
-        </CardBody></Card>
-
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--space-6)' }} className="mb-6">
-          <Card className="animate-fade-in-up delay-1"><CardBody>
-            <div className="flex items-center gap-2 mb-4"><AlertTriangle size={18} style={{ color: 'var(--error-600)' }} /><h3 className="card-title">High Demand, Low Availability</h3></div>
-            <p className="text-sm text-tertiary mb-4">Critical skills students need to learn</p>
-            <div className="flex flex-col gap-4">
-              {highDemandLowAvailability.map((s) => (
-                <div key={s.skill}>
-                  <div className="flex justify-between text-sm mb-2"><span className="font-semibold">{s.skill}</span><Badge variant="error">Gap: {s.demand - s.availability}%</Badge></div>
-                  <div className="flex gap-2 items-center">
-                    <div style={{ flex: 1 }}><div className="text-xs text-tertiary mb-1">Demand</div><ProgressBar value={s.demand} showValue={false} height={6} variant="error" /></div>
-                    <div style={{ flex: 1 }}><div className="text-xs text-tertiary mb-1">Availability</div><ProgressBar value={s.availability} showValue={false} height={6} variant="default" /></div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </CardBody></Card>
-
-          <Card className="animate-fade-in-up delay-2"><CardBody>
-            <div className="flex items-center gap-2 mb-4"><TrendingUp size={18} style={{ color: 'var(--success-600)' }} /><h3 className="card-title">High Availability Skills</h3></div>
-            <p className="text-sm text-tertiary mb-4">Skills students are well-prepared in</p>
-            <div className="flex flex-col gap-4">
-              {highAvailability.map((s) => (
-                <div key={s.skill}>
-                  <div className="flex justify-between text-sm mb-2"><span className="font-semibold">{s.skill}</span><Badge variant="success">Surplus: {s.availability - s.demand}%</Badge></div>
-                  <div className="flex gap-2 items-center">
-                    <div style={{ flex: 1 }}><div className="text-xs text-tertiary mb-1">Demand</div><ProgressBar value={s.demand} showValue={false} height={6} variant="default" /></div>
-                    <div style={{ flex: 1 }}><div className="text-xs text-tertiary mb-1">Availability</div><ProgressBar value={s.availability} showValue={false} height={6} variant="success" /></div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </CardBody></Card>
+        <div className="tabs">
+          {[
+            { value: '', label: 'All Severities' },
+            { value: 'HIGH', label: 'High (>=30%)' },
+            { value: 'MODERATE', label: 'Moderate (15–30%)' },
+            { value: 'LOW', label: 'Low (0–15%)' },
+            { value: 'SURPLUS', label: 'Surplus (<=0%)' },
+          ].map((t) => (
+            <button
+              key={t.label}
+              type="button"
+              className={`tab ${severityFilter === t.value ? 'active' : ''}`}
+              onClick={() => setSeverityFilter(t.value)}
+            >
+              {t.label}
+            </button>
+          ))}
         </div>
-
-        <Card className="animate-fade-in-up delay-3"><CardBody>
-          <div className="flex items-center gap-2 mb-4"><Sparkles size={18} style={{ color: 'var(--primary-600)' }} /><h3 className="card-title">Emerging Skills</h3></div>
-          <p className="text-sm text-tertiary mb-4">New technologies with growing demand but low student coverage</p>
-          <div className="grid grid-4">
-            {emergingSkills.map((s) => (
-              <div key={s.skill} style={{ padding: 'var(--space-4)', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-light)', background: 'var(--gray-50)' }}>
-                <div className="text-sm font-bold mb-2">{s.skill}</div>
-                <div className="flex flex-col gap-2">
-                  <div><div className="text-xs text-tertiary">Demand</div><ProgressBar value={s.demand} showValue={false} height={5} variant="warning" /></div>
-                  <div><div className="text-xs text-tertiary">Availability</div><ProgressBar value={s.availability} showValue={false} height={5} variant="error" /></div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </CardBody></Card>
-
-        <style>{`@media (max-width: 1024px) { div[style*="grid-template-columns: 1fr 1fr"] { grid-template-columns: 1fr !important; } } @media (max-width: 640px) { .grid-4 { grid-template-columns: 1fr 1fr !important; } }`}</style>
       </div>
-    </PageQueryState>
+
+      <DisclaimerBanner className="mb-6" />
+
+      <PageQueryState
+        isLoading={isLoading}
+        isError={isError}
+        error={error}
+        onRetry={refetch}
+        skeleton="cards"
+      >
+        {gaps.length === 0 ? (
+          <EmptyState
+            icon={Target}
+            title="Insufficient analytics data"
+            message="Skill gap analysis requires enrolled students with tagged skills and open industry opportunities."
+          />
+        ) : (
+          <>
+            <div className="grid grid-4 mb-6">
+              <div className="stat-card">
+                <div className="stat-card-icon" style={{ background: 'var(--primary-50)', color: 'var(--primary-600)' }}>
+                  <Users size={22} />
+                </div>
+                <div className="stat-card-value">{dashboard?.totalStudents ?? 0}</div>
+                <div className="stat-card-label">College Students</div>
+              </div>
+              <div className="stat-card">
+                <div className="stat-card-icon" style={{ background: 'var(--secondary-50)', color: 'var(--secondary-600)' }}>
+                  <Briefcase size={22} />
+                </div>
+                <div className="stat-card-value">{dashboard?.totalOpenOpportunities ?? 0}</div>
+                <div className="stat-card-label">Open Opportunities</div>
+              </div>
+              <div className="stat-card">
+                <div className="stat-card-icon" style={{ background: 'var(--error-50)', color: 'var(--error-600)' }}>
+                  <AlertTriangle size={22} />
+                </div>
+                <div className="stat-card-value">{highGaps.length}</div>
+                <div className="stat-card-label">High Severity Gaps</div>
+              </div>
+              <div className="stat-card">
+                <div className="stat-card-icon" style={{ background: 'var(--warning-50)', color: 'var(--warning-600)' }}>
+                  <Target size={22} />
+                </div>
+                <div className="stat-card-value">{moderateGaps.length}</div>
+                <div className="stat-card-label">Moderate Gaps</div>
+              </div>
+            </div>
+
+            <Card className="mb-6">
+              <CardBody>
+                <h3 className="card-title mb-5">Industry Demand % vs Student Availability %</h3>
+                <div style={{ width: '100%', height: 340 }}>
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={chartData}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
+                      <XAxis dataKey="name" tick={{ fontSize: 12, fill: '#475569' }} />
+                      <YAxis domain={[0, 100]} unit="%" tick={{ fontSize: 12, fill: '#475569' }} />
+                      <Tooltip formatter={(val) => `${val}%`} />
+                      <Legend />
+                      <Bar dataKey="demand" name="Industry Demand %" fill="#3B82F6" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="availability" name="Student Availability %" fill="#10B981" radius={[4, 4, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </CardBody>
+            </Card>
+
+            {highGaps.length > 0 && (
+              <Card className="mb-6">
+                <CardBody>
+                  <div className="flex items-center gap-2 mb-3">
+                    <Lightbulb size={18} className="text-amber-600" />
+                    <h3 className="card-title">Institutional Training Focus Areas</h3>
+                  </div>
+                  <p className="text-sm text-slate-600 mb-4">
+                    The skills below have a net deficit of 30% or higher between employer demand and current campus coverage. Consider targeted bootcamps, workshops, or elective modules:
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {highGaps.slice(0, 8).map((g) => (
+                      <Badge key={g.skillId || g.skillName} variant="error">
+                        {g.skillName} (Gap: +{Number(g.gapPercent).toFixed(1)}%)
+                      </Badge>
+                    ))}
+                  </div>
+                </CardBody>
+              </Card>
+            )}
+
+            <Card>
+              <CardBody>
+                <h3 className="card-title mb-4">Skill Gap Classification Matrix</h3>
+                <div className="overflow-x-auto">
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th>Skill</th>
+                        <th>Category</th>
+                        <th>Demand %</th>
+                        <th>Availability %</th>
+                        <th>Net Gap %</th>
+                        <th>Severity Band</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {gaps.map((g) => {
+                        const sevMeta = getGapSeverityMeta(g.severity);
+                        const gapNum = Number(g.gapPercent);
+                        return (
+                          <tr key={g.skillId || g.skillName}>
+                            <td className="font-semibold text-slate-900">{g.skillName}</td>
+                            <td>
+                              <Badge variant="gray">{g.category || 'General'}</Badge>
+                            </td>
+                            <td className="font-medium text-blue-700">
+                              {Number(g.demandPercent).toFixed(1)}%
+                            </td>
+                            <td className="font-medium text-emerald-700">
+                              {Number(g.availabilityPercent).toFixed(1)}%
+                            </td>
+                            <td className="font-bold">
+                              {gapNum > 0 ? `+${gapNum.toFixed(1)}%` : `${gapNum.toFixed(1)}%`}
+                            </td>
+                            <td>
+                              <Badge variant={sevMeta.variant}>{sevMeta.label}</Badge>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </CardBody>
+            </Card>
+          </>
+        )}
+      </PageQueryState>
+    </div>
   );
 }

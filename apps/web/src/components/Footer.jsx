@@ -1,96 +1,202 @@
-import { Link } from 'react-router-dom';
-import { GraduationCap, Twitter, Linkedin, Github, Mail } from 'lucide-react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Github, Linkedin, Mail, Twitter } from 'lucide-react';
+
+const PLATFORM_LINKS = [
+  { label: 'Home', target: 'home' },
+  { label: 'Features', target: 'roles' },
+  { label: 'How It Works', target: 'how-it-works' },
+  { label: 'About', target: 'closed-loop' },
+];
+
+const RESOURCE_LINKS = [
+  { label: 'About', target: 'closed-loop' },
+  { label: 'Contact', href: '#contact' },
+  { label: 'Privacy', href: '#privacy' },
+  { label: 'Terms', href: '#terms' },
+];
+
+const GET_STARTED_LINKS = [
+  { label: 'Login', to: '/login' },
+  { label: 'Create Account', to: '/register' },
+  { label: 'For Companies', target: 'roles' },
+  { label: 'For Colleges', target: 'roles' },
+];
+
+const SOCIAL_LINKS = [
+  { label: 'Twitter', icon: Twitter, href: '#twitter' },
+  { label: 'LinkedIn', icon: Linkedin, href: '#linkedin' },
+  {
+    label: 'GitHub',
+    icon: Github,
+    href: 'https://github.com/lalithadityas/SkillBridge',
+    external: true,
+  },
+  { label: 'Email', icon: Mail, href: '#contact' },
+];
 
 export default function Footer() {
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  const handleSectionClick = (e, targetId) => {
+    e.preventDefault();
+    if (location.pathname !== '/') {
+      navigate(`/#${targetId}`);
+      return;
+    }
+    const el = document.getElementById(targetId);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
   return (
-    <footer id="about" style={{ background: 'var(--gray-900)', color: 'var(--gray-300)', padding: 'var(--space-16) 0 var(--space-8)' }}>
-      <div className="container">
-        <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr 1fr', gap: 'var(--space-8)', marginBottom: 'var(--space-10)' }}>
-          <div>
-            <Link to="/" className="navbar-logo" style={{ color: '#fff', marginBottom: 'var(--space-4)' }}>
-              <span className="navbar-logo-icon">
-                <GraduationCap size={20} />
+    <footer className="border-t border-white/10 bg-[#141A29] text-slate-300">
+      <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
+        <div className="grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-12">
+          {/* Brand Column */}
+          <div className="lg:col-span-5">
+            <Link
+              to="/"
+              onClick={(e) => handleSectionClick(e, 'home')}
+              className="inline-flex items-center gap-2.5 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F8C0A1]"
+            >
+              <img
+                src="/logo-mark.png"
+                alt="SkillBridge emblem"
+                className="h-9 w-9 object-contain brightness-0 invert"
+              />
+              <span className="font-display text-xl font-extrabold tracking-tight text-white">
+                Skill<span className="text-[#F8C0A1]">Bridge</span>
               </span>
-              SkillBridge
             </Link>
-            <p style={{ fontSize: 'var(--text-sm)', color: 'var(--gray-400)', maxWidth: 300, lineHeight: 1.6, marginTop: 'var(--space-4)' }}>
-              The academia-industry skill intelligence platform bridging the gap between what students learn and what employers need.
+
+            <p className="mt-4 max-w-xs text-sm leading-relaxed text-slate-400">
+              The academia-industry skill intelligence platform bridging the gap
+              between what students learn and what employers need.
             </p>
-            <div className="flex gap-3 mt-6">
-              {[Twitter, Linkedin, Github, Mail].map((Icon, i) => (
-                <a
-                  key={i}
-                  href="#"
-                  onClick={(e) => e.preventDefault()}
-                  style={{
-                    width: 36, height: 36, borderRadius: 'var(--radius-md)',
-                    background: 'var(--gray-800)', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    color: 'var(--gray-400)', transition: 'all var(--transition-fast)',
-                  }}
-                  onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--primary-600)'; e.currentTarget.style.color = '#fff'; }}
-                  onMouseLeave={(e) => { e.currentTarget.style.background = 'var(--gray-800)'; e.currentTarget.style.color = 'var(--gray-400)'; }}
-                >
-                  <Icon size={16} />
-                </a>
-              ))}
+
+            <div className="mt-6 flex items-center gap-2.5">
+              {SOCIAL_LINKS.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <a
+                    key={item.label}
+                    href={item.href}
+                    aria-label={item.label}
+                    target={item.external ? '_blank' : undefined}
+                    rel={item.external ? 'noreferrer' : undefined}
+                    onClick={item.external ? undefined : (e) => e.preventDefault()}
+                    className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-slate-300 transition-colors hover:border-[#F8C0A1]/40 hover:bg-[#F8C0A1]/15 hover:text-[#F8C0A1] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F8C0A1]"
+                  >
+                    <Icon className="h-4 w-4" aria-hidden="true" />
+                  </a>
+                );
+              })}
             </div>
           </div>
 
-          <div>
-            <h4 style={{ color: '#fff', fontSize: 'var(--text-sm)', fontWeight: 700, marginBottom: 'var(--space-4)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Platform</h4>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
-              {['Home', 'Features', 'How It Works', 'About'].map((item) => (
-                <a key={item} href="#" onClick={(e) => e.preventDefault()} style={{ fontSize: 'var(--text-sm)', color: 'var(--gray-400)', transition: 'color var(--transition-fast)' }}
-                  onMouseEnter={(e) => e.currentTarget.style.color = '#fff'}
-                  onMouseLeave={(e) => e.currentTarget.style.color = 'var(--gray-400)'}>
-                  {item}
-                </a>
+          {/* Platform Column */}
+          <div className="lg:col-span-2">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-white">
+              Platform
+            </h2>
+            <ul className="mt-4 space-y-2.5 text-sm">
+              {PLATFORM_LINKS.map((item) => (
+                <li key={item.label}>
+                  <a
+                    href={`#${item.target}`}
+                    onClick={(e) => handleSectionClick(e, item.target)}
+                    className="text-slate-400 transition-colors hover:text-[#F8C0A1] focus:outline-none focus-visible:text-[#F8C0A1]"
+                  >
+                    {item.label}
+                  </a>
+                </li>
               ))}
-            </div>
+            </ul>
           </div>
 
-          <div>
-            <h4 style={{ color: '#fff', fontSize: 'var(--text-sm)', fontWeight: 700, marginBottom: 'var(--space-4)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Resources</h4>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
-              {['About', 'Contact', 'Privacy', 'Terms'].map((item) => (
-                <a key={item} href="#" onClick={(e) => e.preventDefault()} style={{ fontSize: 'var(--text-sm)', color: 'var(--gray-400)', transition: 'color var(--transition-fast)' }}
-                  onMouseEnter={(e) => e.currentTarget.style.color = '#fff'}
-                  onMouseLeave={(e) => e.currentTarget.style.color = 'var(--gray-400)'}>
-                  {item}
-                </a>
+          {/* Resources Column */}
+          <div className="lg:col-span-2">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-white">
+              Resources
+            </h2>
+            <ul className="mt-4 space-y-2.5 text-sm">
+              {RESOURCE_LINKS.map((item) => (
+                <li key={item.label}>
+                  {item.target ? (
+                    <a
+                      href={`#${item.target}`}
+                      onClick={(e) => handleSectionClick(e, item.target)}
+                      className="text-slate-400 transition-colors hover:text-[#F8C0A1] focus:outline-none focus-visible:text-[#F8C0A1]"
+                    >
+                      {item.label}
+                    </a>
+                  ) : (
+                    <a
+                      href={item.href}
+                      onClick={(e) => e.preventDefault()}
+                      className="text-slate-400 transition-colors hover:text-[#F8C0A1] focus:outline-none focus-visible:text-[#F8C0A1]"
+                    >
+                      {item.label}
+                    </a>
+                  )}
+                </li>
               ))}
-            </div>
+            </ul>
           </div>
 
-          <div>
-            <h4 style={{ color: '#fff', fontSize: 'var(--text-sm)', fontWeight: 700, marginBottom: 'var(--space-4)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Get Started</h4>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
-              <Link to="/login" style={{ fontSize: 'var(--text-sm)', color: 'var(--gray-400)' }}>Login</Link>
-              <Link to="/register" style={{ fontSize: 'var(--text-sm)', color: 'var(--gray-400)' }}>Create Account</Link>
-              <a href="#" onClick={(e) => e.preventDefault()} style={{ fontSize: 'var(--text-sm)', color: 'var(--gray-400)' }}>For Companies</a>
-              <a href="#" onClick={(e) => e.preventDefault()} style={{ fontSize: 'var(--text-sm)', color: 'var(--gray-400)' }}>For Colleges</a>
-            </div>
+          {/* Get Started Column */}
+          <div className="lg:col-span-3">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-white">
+              Get Started
+            </h2>
+            <ul className="mt-4 space-y-2.5 text-sm">
+              {GET_STARTED_LINKS.map((item) => (
+                <li key={item.label}>
+                  {item.to ? (
+                    <Link
+                      to={item.to}
+                      className="text-slate-400 transition-colors hover:text-[#F8C0A1] focus:outline-none focus-visible:text-[#F8C0A1]"
+                    >
+                      {item.label}
+                    </Link>
+                  ) : (
+                    <a
+                      href={`#${item.target}`}
+                      onClick={(e) => handleSectionClick(e, item.target)}
+                      className="text-slate-400 transition-colors hover:text-[#F8C0A1] focus:outline-none focus-visible:text-[#F8C0A1]"
+                    >
+                      {item.label}
+                    </a>
+                  )}
+                </li>
+              ))}
+            </ul>
           </div>
         </div>
 
-        <div style={{ borderTop: '1px solid var(--gray-800)', paddingTop: 'var(--space-6)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 'var(--space-4)' }}>
-          <p style={{ fontSize: 'var(--text-sm)', color: 'var(--gray-500)' }}>
-            © 2026 SkillBridge. All rights reserved.
-          </p>
-          <div className="flex gap-6">
-            <a href="#" onClick={(e) => e.preventDefault()} style={{ fontSize: 'var(--text-sm)', color: 'var(--gray-500)' }}>Privacy Policy</a>
-            <a href="#" onClick={(e) => e.preventDefault()} style={{ fontSize: 'var(--text-sm)', color: 'var(--gray-500)' }}>Terms of Service</a>
+        {/* Bottom Copyright Row */}
+        <div className="mt-12 flex flex-col gap-3 border-t border-white/10 pt-6 text-xs text-slate-400 sm:flex-row sm:items-center sm:justify-between">
+          <p>© {new Date().getFullYear()} SkillBridge. All rights reserved.</p>
+          <div className="flex items-center gap-6">
+            <a
+              href="#privacy"
+              onClick={(e) => e.preventDefault()}
+              className="transition-colors hover:text-[#F8C0A1]"
+            >
+              Privacy Policy
+            </a>
+            <a
+              href="#terms"
+              onClick={(e) => e.preventDefault()}
+              className="transition-colors hover:text-[#F8C0A1]"
+            >
+              Terms of Service
+            </a>
           </div>
         </div>
       </div>
-
-      <style>{`
-        @media (max-width: 768px) {
-          footer > div > div:first-child {
-            grid-template-columns: 1fr !important;
-          }
-        }
-      `}</style>
     </footer>
   );
 }

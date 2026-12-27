@@ -1,73 +1,167 @@
-import { Award, TrendingUp, BarChart3 } from 'lucide-react';
-import { useSkillStatistics } from '@/hooks/useData';
+import { useState, useMemo } from 'react';
+import { Award, BarChart3 } from 'lucide-react';
+import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
+import { useSkillAvailability, useDepartments } from '@/hooks/useData';
 import PageQueryState from '@/components/shared/PageQueryState';
+import DisclaimerBanner from '@/components/shared/DisclaimerBanner';
 import Card, { CardBody } from '@/components/ui/Card';
-import ProgressBar from '@/components/ui/ProgressBar';
 import Badge from '@/components/ui/Badge';
+import FilterDropdown from '@/components/ui/FilterDropdown';
+import EmptyState from '@/components/ui/EmptyState';
 
 export default function SkillStatistics() {
-  const { data, isLoading, isError, error, refetch } = useSkillStatistics();
+  const [departmentId, setDepartmentId] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('');
 
-  const studentSkills = data?.studentSkills || [];
-  const industryDemandedSkills = data?.industryDemandedSkills || [];
-  const totalSkills = studentSkills.length;
-  const avgLevel = studentSkills.length
-    ? Math.round(studentSkills.reduce((a, s) => a + s.level, 0) / studentSkills.length)
-    : 0;
+  const { data: availability = [], isLoading, isError, error, refetch } = useSkillAvailability({
+    departmentId: departmentId || undefined,
+  });
+  const { data: departments = [] } = useDepartments();
+
+  const categories = useMemo(
+    () => [...new Set(availability.map((s) => s.category || 'General'))],
+    [availability],
+  );
+
+  const filtered = useMemo(() => {
+    const list = categoryFilter
+      ? availability.filter((s) => (s.category || 'General') === categoryFilter)
+      : availability;
+    return [...list].sort((a, b) => Number(b.availabilityPercent) - Number(a.availabilityPercent));
+  }, [availability, categoryFilter]);
+
+  const chartData = filtered.slice(0, 12).map((s) => ({
+    name: s.skillName,
+    availability: Number(Number(s.availabilityPercent).toFixed(1)),
+    students: s.studentCount,
+  }));
 
   return (
-    <PageQueryState isLoading={isLoading} isError={isError} error={error} onRetry={refetch}>
-      <div>
-        <div className="mb-8">
-          <h1 style={{ fontSize: 'var(--text-3xl)', fontWeight: 800 }}>Skill Statistics</h1>
-          <p style={{ color: 'var(--text-secondary)', marginTop: 'var(--space-2)' }}>Overview of student skill proficiency across the college</p>
+    <div>
+      <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-extrabold text-slate-900">Student Skill Availability</h1>
+          <p className="text-sm text-slate-600 mt-1">
+            Percentage of enrolled students in your college listing each canonical skill
+          </p>
         </div>
 
-        <div className="grid grid-3 mb-8">
-          <div className="stat-card"><div className="stat-card-icon" style={{ background: 'var(--primary-50)', color: 'var(--primary-600)' }}><Award size={22} /></div><div className="stat-card-value">{totalSkills}</div><div className="stat-card-label">Skills Tracked</div></div>
-          <div className="stat-card"><div className="stat-card-icon" style={{ background: 'var(--success-50)', color: 'var(--success-600)' }}><TrendingUp size={22} /></div><div className="stat-card-value">{avgLevel}%</div><div className="stat-card-label">Avg Proficiency</div></div>
-          <div className="stat-card"><div className="stat-card-icon" style={{ background: 'var(--accent-50)', color: 'var(--accent-600)' }}><BarChart3 size={22} /></div><div className="stat-card-value">{industryDemandedSkills.length || 156}</div><div className="stat-card-label">Unique Skills</div></div>
+        <div className="flex flex-wrap gap-3">
+          <FilterDropdown
+            label="Department"
+            options={[
+              { value: '', label: 'All Departments' },
+              ...departments.map((d) => ({ value: String(d.id), label: `${d.code} — ${d.name}` })),
+            ]}
+            value={departmentId}
+            onChange={setDepartmentId}
+          />
+          <FilterDropdown
+            label="Category"
+            options={[
+              { value: '', label: 'All Categories' },
+              ...categories.map((c) => ({ value: c, label: c })),
+            ]}
+            value={categoryFilter}
+            onChange={setCategoryFilter}
+          />
         </div>
-
-        <Card className="mb-6 animate-fade-in-up"><CardBody>
-          <h3 className="card-title mb-6">Student Skill Proficiency Levels</h3>
-          <div className="h-bar-chart">
-            {studentSkills.map((s) => (
-              <div key={s.name} className="h-bar-item">
-                <div className="h-bar-label">{s.name}</div>
-                <div className="h-bar-track"><div className="h-bar-fill" style={{ width: `${s.level}%`, background: s.level >= 80 ? 'linear-gradient(90deg, var(--success-500), var(--success-600))' : 'linear-gradient(90deg, var(--primary-500), var(--primary-600))' }} /></div>
-                <div className="h-bar-value">{s.level}%</div>
-              </div>
-            ))}
-          </div>
-        </CardBody></Card>
-
-        <Card className="animate-fade-in-up delay-1"><CardBody>
-          <h3 className="card-title mb-6">Skills by Category</h3>
-          <div className="flex flex-col gap-4">
-            {['Programming', 'Database', 'Frontend', 'Backend', 'Tools'].map((cat) => {
-              const catSkills = studentSkills.filter((s) => s.category === cat);
-              if (catSkills.length === 0) return null;
-              return (
-                <div key={cat} style={{ padding: 'var(--space-4)', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-light)' }}>
-                  <div className="flex items-center justify-between mb-3">
-                    <h4 style={{ fontSize: 'var(--text-sm)', fontWeight: 700 }}>{cat}</h4>
-                    <Badge variant="primary">{catSkills.length} skills</Badge>
-                  </div>
-                  <div className="flex flex-col gap-2">
-                    {catSkills.map((s) => (
-                      <div key={s.name}>
-                        <div className="flex justify-between text-xs mb-1"><span className="text-secondary">{s.name}</span><span className="font-bold">{s.level}%</span></div>
-                        <ProgressBar value={s.level} showValue={false} height={5} variant={s.level >= 80 ? 'success' : 'default'} />
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </CardBody></Card>
       </div>
-    </PageQueryState>
+
+      <DisclaimerBanner className="mb-6" />
+
+      <PageQueryState
+        isLoading={isLoading}
+        isError={isError}
+        error={error}
+        onRetry={refetch}
+        skeleton="cards"
+      >
+        {filtered.length === 0 ? (
+          <EmptyState
+            icon={Award}
+            title="Insufficient skill availability data"
+            message="Availability metrics will populate as enrolled students add skills to their profiles."
+          />
+        ) : (
+          <>
+            <div className="grid grid-3 mb-6">
+              <div className="stat-card">
+                <div className="stat-card-icon" style={{ background: 'var(--primary-50)', color: 'var(--primary-600)' }}>
+                  <Award size={22} />
+                </div>
+                <div className="stat-card-value">{filtered.length}</div>
+                <div className="stat-card-label">Skills Present Across Cohort</div>
+              </div>
+              <div className="stat-card">
+                <div className="stat-card-icon" style={{ background: 'var(--success-50)', color: 'var(--success-600)' }}>
+                  <BarChart3 size={22} />
+                </div>
+                <div className="stat-card-value">{filtered[0]?.skillName || '—'}</div>
+                <div className="stat-card-label">Most Widely Available Skill</div>
+              </div>
+              <div className="stat-card">
+                <div className="stat-card-icon" style={{ background: 'var(--accent-50)', color: 'var(--accent-600)' }}>
+                  <BarChart3 size={22} />
+                </div>
+                <div className="stat-card-value">
+                  {filtered[0] ? `${Number(filtered[0].availabilityPercent).toFixed(1)}%` : '0%'}
+                </div>
+                <div className="stat-card-label">Peak Student Coverage</div>
+              </div>
+            </div>
+
+            <Card className="mb-6">
+              <CardBody>
+                <h3 className="card-title mb-5">Top Skills by Student Availability (%)</h3>
+                <div style={{ width: '100%', height: 320 }}>
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={chartData}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
+                      <XAxis dataKey="name" tick={{ fontSize: 12, fill: '#475569' }} />
+                      <YAxis domain={[0, 100]} unit="%" tick={{ fontSize: 12, fill: '#475569' }} />
+                      <Tooltip formatter={(val) => `${val}%`} />
+                      <Bar dataKey="availability" name="Student Availability %" fill="#10B981" radius={[6, 6, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </CardBody>
+            </Card>
+
+            <Card>
+              <CardBody>
+                <h3 className="card-title mb-4">Availability Breakdown Table</h3>
+                <div className="overflow-x-auto">
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th>Skill Name</th>
+                        <th>Category</th>
+                        <th>Students With Skill</th>
+                        <th>Availability %</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filtered.map((s) => (
+                        <tr key={s.skillId || s.skillName}>
+                          <td className="font-semibold text-slate-900">{s.skillName}</td>
+                          <td>
+                            <Badge variant="gray">{s.category || 'General'}</Badge>
+                          </td>
+                          <td>{s.studentCount}</td>
+                          <td className="font-bold text-emerald-700">
+                            {Number(s.availabilityPercent).toFixed(1)}%
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </CardBody>
+            </Card>
+          </>
+        )}
+      </PageQueryState>
+    </div>
   );
 }
