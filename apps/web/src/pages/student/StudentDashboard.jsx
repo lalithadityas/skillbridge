@@ -1,152 +1,392 @@
 import { useNavigate } from 'react-router-dom';
-import { Briefcase, Award, Target, FileText, ArrowRight, MapPin, Clock } from 'lucide-react';
-import { useAuth } from '@/hooks/useAuth';
-import { getDisplayName } from '@/utils/auth';
-import { useStudentProfile, useOpportunities, useStudentApplications } from '@/hooks/useData';
+import {
+  Briefcase,
+  Award,
+  FileText,
+  ArrowRight,
+  MapPin,
+  Clock,
+  GraduationCap,
+  AlertCircle,
+  Sparkles,
+} from 'lucide-react';
+import {
+  useStudentProfile,
+  useRecommendations,
+  useStudentApplications,
+  useStudentInternships,
+} from '@/hooks/useData';
 import PageQueryState from '@/components/shared/PageQueryState';
 import MatchScore from '@/components/ui/MatchScore';
 import SkillBadge from '@/components/ui/SkillBadge';
 import Badge from '@/components/ui/Badge';
 import Button from '@/components/ui/Button';
-import { SKILL_COVERAGE_DISCLAIMER } from '@/utils/constants';
-
-const statusVariant = {
-  Applied: 'blue', 'Under Review': 'warning', Shortlisted: 'accent',
-  Selected: 'success', Rejected: 'error',
-};
+import EmptyState from '@/components/ui/EmptyState';
+import StatusStepper from '@/components/shared/StatusStepper';
+import VerificationBadge from '@/components/shared/VerificationBadge';
+import DisclaimerBanner from '@/components/shared/DisclaimerBanner';
+import { formatCurrencyINR, formatDate, getApplicationStatusMeta } from '@/utils/formatters';
 
 export default function StudentDashboard() {
   const navigate = useNavigate();
-  const { user } = useAuth();
   const profileQuery = useStudentProfile();
-  const opportunitiesQuery = useOpportunities();
-  const applicationsQuery = useStudentApplications();
+  const recommendationsQuery = useRecommendations({ page: 0, size: 3 });
+  const applicationsQuery = useStudentApplications({ page: 0, size: 3 });
+  const internshipsQuery = useStudentInternships();
 
-  const isLoading = profileQuery.isLoading || opportunitiesQuery.isLoading || applicationsQuery.isLoading;
-  const isError = profileQuery.isError || opportunitiesQuery.isError || applicationsQuery.isError;
-  const error = profileQuery.error || opportunitiesQuery.error || applicationsQuery.error;
+  const isLoading =
+    profileQuery.isLoading ||
+    recommendationsQuery.isLoading ||
+    applicationsQuery.isLoading ||
+    internshipsQuery.isLoading;
+
+  const isError =
+    profileQuery.isError ||
+    recommendationsQuery.isError ||
+    applicationsQuery.isError ||
+    internshipsQuery.isError;
+
+  const error =
+    profileQuery.error ||
+    recommendationsQuery.error ||
+    applicationsQuery.error ||
+    internshipsQuery.error;
+
   const refetch = () => {
     profileQuery.refetch();
-    opportunitiesQuery.refetch();
+    recommendationsQuery.refetch();
     applicationsQuery.refetch();
+    internshipsQuery.refetch();
   };
 
   const profile = profileQuery.data;
-  const opportunities = opportunitiesQuery.data || [];
-  const applications = applicationsQuery.data || [];
-  const firstName = getDisplayName(user).split(' ')[0];
-  const topOpps = [...opportunities].sort((a, b) => b.matchPercentage - a.matchPercentage).slice(0, 3);
+  const recommended = recommendationsQuery.data?.content || [];
+  const applicationsPage = applicationsQuery.data;
+  const applications = applicationsPage?.content || [];
+  const totalApplications = applicationsPage?.page?.totalElements ?? applications.length;
+  const internships = internshipsQuery.data || [];
 
-  const stats = profile ? [
-    { label: 'Profile Completion', value: `${profile.profileCompletion}%`, icon: Target, color: 'var(--primary-600)', bg: 'var(--primary-50)' },
-    { label: 'Skills Added', value: profile.skills?.length || 0, icon: Award, color: 'var(--secondary-600)', bg: 'var(--secondary-50)' },
-    { label: 'Matching Opportunities', value: opportunities.filter((o) => o.matchPercentage >= 60).length, icon: Briefcase, color: 'var(--accent-600)', bg: 'var(--accent-50)' },
-    { label: 'Applications', value: applications.length, icon: FileText, color: 'var(--success-600)', bg: 'var(--success-50)' },
-  ] : [];
+  const firstName = profile?.firstName || profile?.name?.split(' ')[0] || 'Student';
+  const skillNames = new Set((profile?.skills || []).map((s) => s.name));
+  const shortlistedCount = applications.filter((a) =>
+    ['SHORTLISTED', 'INTERVIEW'].includes(String(a.status).toUpperCase()),
+  ).length;
+
+  const stats = [
+    {
+      label: 'Profile Skills',
+      value: profile?.skills?.length || 0,
+      icon: Award,
+      color: '#C46238',
+      bg: '#FDECE3',
+    },
+    {
+      label: 'Submitted Applications',
+      value: totalApplications,
+      icon: FileText,
+      color: '#4A5474',
+      bg: '#ECEEF5',
+    },
+    {
+      label: 'Shortlisted / Interview',
+      value: shortlistedCount,
+      icon: Briefcase,
+      color: '#C46238',
+      bg: '#FDF3EC',
+    },
+    {
+      label: 'Confirmed Outcomes',
+      value: internships.length,
+      icon: GraduationCap,
+      color: '#4A5474',
+      bg: '#E8ECF4',
+    },
+  ];
+
+  const missingProfileItems = [];
+  if ((profile?.skills?.length || 0) === 0) missingProfileItems.push('Add technical skills');
+  if (!profile?.hasResume) missingProfileItems.push('Upload your resume');
+  if (!profile?.departmentId || !profile?.cgpa) {
+    missingProfileItems.push('Complete department & CGPA');
+  }
+  if ((profile?.projects?.length || 0) === 0) missingProfileItems.push('Add portfolio projects');
 
   return (
-    <PageQueryState isLoading={isLoading} isError={isError} error={error} onRetry={refetch}>
+    <PageQueryState
+      isLoading={isLoading}
+      isError={isError}
+      error={error}
+      onRetry={refetch}
+      skeleton="cards"
+    >
       <div>
-        <div className="animate-fade-in-up" style={{ marginBottom: 'var(--space-8)' }}>
-          <h1 style={{ fontSize: 'var(--text-3xl)', fontWeight: 800 }}>
-            Welcome back, {firstName} <span style={{ fontSize: 'var(--text-2xl)' }}>👋</span>
-          </h1>
-          <p style={{ fontSize: 'var(--text-lg)', color: 'var(--text-secondary)', marginTop: 'var(--space-2)' }}>
-            Discover opportunities that match your skills.
-          </p>
+        <div className="mb-8 flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h1 className="text-3xl font-extrabold text-[#1E2638]">
+              Welcome back, {firstName}
+            </h1>
+            <p className="mt-1 text-sm text-slate-600">
+              {[profile?.departmentName, profile?.collegeName].filter(Boolean).join(' • ') ||
+                'Track your skills, matching opportunities, and applications'}
+            </p>
+          </div>
+          <div className="flex gap-3">
+            <Button variant="outline" size="sm" onClick={() => navigate('/student/skills')}>
+              Manage Skills
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => navigate('/student/opportunities')}
+            >
+              Explore Opportunities
+            </Button>
+          </div>
         </div>
 
-        <div className="grid grid-4" style={{ marginBottom: 'var(--space-8)' }}>
-          {stats.map((s, i) => (
-            <div key={s.label} className={`stat-card animate-fade-in-up delay-${i + 1}`}>
-              <div className="stat-card-icon" style={{ background: s.bg, color: s.color }}><s.icon size={22} /></div>
+        {missingProfileItems.length > 0 && (
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#F8BE9F] bg-[#FDECE3] p-4">
+            <div className="flex items-start gap-3">
+              <AlertCircle size={20} className="mt-0.5 flex-shrink-0 text-[#C46238]" />
+              <div>
+                <div className="text-sm font-semibold text-[#1E2638]">
+                  Profile Completeness: {profile?.profileCompletion ?? 20}%
+                </div>
+                <p className="mt-0.5 text-xs text-slate-700">
+                  Recommended next steps: {missingProfileItems.join(' · ')}
+                </p>
+              </div>
+            </div>
+            <Button variant="outline" size="sm" onClick={() => navigate('/student/profile')}>
+              Complete Profile
+            </Button>
+          </div>
+        )}
+
+        <div className="grid grid-4 mb-8">
+          {stats.map((s) => (
+            <div key={s.label} className="stat-card">
+              <div className="stat-card-icon" style={{ background: s.bg, color: s.color }}>
+                <s.icon size={20} />
+              </div>
               <div className="stat-card-value">{s.value}</div>
               <div className="stat-card-label">{s.label}</div>
             </div>
           ))}
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 'var(--space-6)', marginBottom: 'var(--space-8)' }}>
-          <div>
+        <div className="mb-8 grid grid-cols-1 gap-6 lg:grid-cols-3">
+          <div className="lg:col-span-2">
             <div className="section-header">
               <div>
-                <h2 className="section-title" style={{ fontSize: 'var(--text-xl)' }}>Recommended Opportunities</h2>
-                <p className="section-subtitle">Based on your skill profile</p>
+                <h2 className="section-title text-xl text-[#1E2638]">
+                  Top Recommended Opportunities
+                </h2>
+                <p className="section-subtitle">
+                  Ranked by skill coverage against your profile
+                </p>
               </div>
-              <Button variant="ghost" size="sm" onClick={() => navigate('/student/opportunities')} iconRight={ArrowRight}>View All</Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => navigate('/student/recommendations')}
+                iconRight={ArrowRight}
+              >
+                View All
+              </Button>
             </div>
-            <div className="flex flex-col gap-4">
-              {topOpps.map((opp, i) => (
-                <div key={opp.id} className={`opportunity-card animate-fade-in-up delay-${i + 1}`} style={{ padding: 'var(--space-5)' }}>
-                  <div className="opportunity-card-header">
-                    <div className="opportunity-logo">{opp.companyInitial}</div>
-                    <div style={{ flex: 1 }}>
-                      <div className="opportunity-card-title">{opp.title}</div>
-                      <div className="opportunity-card-company">{opp.company}</div>
-                      <div className="opportunity-card-meta" style={{ marginTop: 'var(--space-2)' }}>
-                        <span className="opportunity-card-meta-item"><MapPin size={12} /> {opp.location}</span>
-                        <span className="opportunity-card-meta-item"><Clock size={12} /> {opp.deadline}</span>
-                        <Badge variant={opp.type === 'Internship' ? 'blue' : 'accent'}>{opp.type}</Badge>
+
+            {recommended.length === 0 ? (
+              <EmptyState
+                icon={Sparkles}
+                title="No recommendations yet"
+                message="Add technical skills to your profile to see opportunities ranked by match coverage."
+                action={
+                  <Button variant="primary" size="sm" onClick={() => navigate('/student/skills')}>
+                    Add Skills
+                  </Button>
+                }
+              />
+            ) : (
+              <div className="flex flex-col gap-4">
+                {recommended.map((opp) => {
+                  const matchPct = Math.round(Number(opp.matchPercent ?? 0));
+                  const reqSkills = opp.requiredSkills || [];
+                  return (
+                    <div key={opp.id} className="opportunity-card">
+                      <div className="opportunity-card-header">
+                        <div
+                          className="opportunity-logo"
+                          style={{ background: '#4A5474', color: '#FFFFFF' }}
+                        >
+                          {(opp.companyName || 'C').charAt(0).toUpperCase()}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="opportunity-card-title text-[#1E2638]">
+                              {opp.title}
+                            </span>
+                            {opp.companyVerificationStatus === 'VERIFIED' && (
+                              <VerificationBadge status="VERIFIED" />
+                            )}
+                          </div>
+                          <div className="opportunity-card-company">{opp.companyName}</div>
+                          <div className="opportunity-card-meta mt-2">
+                            <span className="opportunity-card-meta-item">
+                              <MapPin size={12} /> {opp.companyLocation || opp.mode || 'Remote'}
+                            </span>
+                            <span className="opportunity-card-meta-item">
+                              <Clock size={12} /> Due {formatDate(opp.applicationDeadline)}
+                            </span>
+                            <Badge variant={opp.type === 'INTERNSHIP' ? 'blue' : 'accent'}>
+                              {opp.type}
+                            </Badge>
+                            {opp.isEligible === true ? (
+                              <Badge variant="success">Eligible</Badge>
+                            ) : opp.isEligible === false ? (
+                              <Badge variant="warning">Ineligible</Badge>
+                            ) : null}
+                          </div>
+                        </div>
+                        <div className="match-percentage">
+                          <span
+                            className={`match-percentage-value ${
+                              matchPct >= 75
+                                ? 'match-high'
+                                : matchPct >= 50
+                                ? 'match-medium'
+                                : 'match-low'
+                            }`}
+                          >
+                            {matchPct}%
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap gap-2">
+                        {reqSkills.slice(0, 6).map((s) => (
+                          <SkillBadge
+                            key={s.id || s.name}
+                            skill={s.name}
+                            variant={skillNames.has(s.name) ? 'matched' : 'missing'}
+                          />
+                        ))}
+                      </div>
+
+                      <div className="opportunity-card-footer">
+                        <span className="text-xs font-medium text-slate-600">
+                          {formatCurrencyINR(opp.stipendAmount)}
+                        </span>
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          onClick={() => navigate(`/student/opportunities/${opp.id}`)}
+                        >
+                          View Details
+                        </Button>
                       </div>
                     </div>
-                    <div className="match-percentage">
-                      <span className={`match-percentage-value match-${opp.matchPercentage >= 80 ? 'high' : opp.matchPercentage >= 60 ? 'medium' : 'low'}`}>{opp.matchPercentage}%</span>
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    {opp.requiredSkills.slice(0, 5).map((s) => (
-                      <SkillBadge key={s} skill={s} variant={opp.matchedSkills.includes(s) ? 'matched' : 'missing'} />
-                    ))}
-                  </div>
-                  <div className="opportunity-card-footer">
-                    <Button variant="outline" size="sm" onClick={() => navigate(`/student/opportunities/${opp.id}`)}>View Details</Button>
-                    <Button variant="primary" size="sm" onClick={() => navigate(`/student/opportunities/${opp.id}`)}>Apply</Button>
-                  </div>
-                </div>
-              ))}
-            </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           <div>
-            <div className="card" style={{ padding: 'var(--space-6)', textAlign: 'center' }}>
-              <h3 style={{ fontSize: 'var(--text-lg)', fontWeight: 700, marginBottom: 'var(--space-5)' }}>Your Skill Match</h3>
-              <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 'var(--space-5)' }}>
-                <MatchScore percentage={topOpps[0]?.matchPercentage || 0} size={140} />
+            <div className="card border-[#eceef2] bg-white p-6 text-center">
+              <h3 className="mb-4 text-lg font-bold text-[#1E2638]">Top Match Snapshot</h3>
+              <div className="mb-4 flex justify-center">
+                <MatchScore
+                  percentage={recommended[0]?.matchPercent ?? 0}
+                  size={140}
+                  label="Match"
+                />
               </div>
-              <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-tertiary)', fontStyle: 'italic', marginBottom: 'var(--space-4)' }}>
-                {SKILL_COVERAGE_DISCLAIMER}
-              </p>
+              {recommended[0] ? (
+                <p className="mb-4 text-xs text-slate-600">
+                  Top match: <strong className="text-[#1E2638]">{recommended[0].title}</strong> at{' '}
+                  {recommended[0].companyName}
+                </p>
+              ) : (
+                <p className="mb-4 text-xs text-slate-500">
+                  Tag skills to compute match scores against open postings.
+                </p>
+              )}
+              <DisclaimerBanner className="text-left !border-[#F8BE9F]/60 !bg-[#FDECE3]/60 !text-[#1E2638]" />
             </div>
           </div>
         </div>
 
         <div>
           <div className="section-header">
-            <h2 className="section-title" style={{ fontSize: 'var(--text-xl)' }}>Recent Applications</h2>
-            <Button variant="ghost" size="sm" onClick={() => navigate('/student/applications')} iconRight={ArrowRight}>View All</Button>
-          </div>
-          <div className="card" style={{ overflow: 'hidden' }}>
-            <div style={{ overflowX: 'auto' }}>
-              <table className="data-table">
-                <thead>
-                  <tr><th>Position</th><th>Company</th><th>Applied Date</th><th>Status</th></tr>
-                </thead>
-                <tbody>
-                  {applications.slice(0, 5).map((app) => (
-                    <tr key={app.id}>
-                      <td style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{app.opportunity}</td>
-                      <td>{app.company}</td>
-                      <td>{app.appliedDate}</td>
-                      <td><Badge variant={statusVariant[app.status]}>{app.status}</Badge></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div>
+              <h2 className="section-title text-xl text-[#1E2638]">Recent Applications</h2>
+              <p className="section-subtitle">Latest recruitment pipeline updates</p>
             </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => navigate('/student/applications')}
+              iconRight={ArrowRight}
+            >
+              View All
+            </Button>
           </div>
-        </div>
 
-        <style>{`@media (max-width: 1024px) { div[style*="grid-template-columns: 2fr 1fr"] { grid-template-columns: 1fr !important; } }`}</style>
+          {applications.length === 0 ? (
+            <EmptyState
+              icon={FileText}
+              title="No applications submitted yet"
+              message="Browse open internships and placements to submit your first application."
+              action={
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => navigate('/student/opportunities')}
+                >
+                  Browse Opportunities
+                </Button>
+              }
+            />
+          ) : (
+            <div className="card overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Opportunity</th>
+                      <th>Company</th>
+                      <th>Applied On</th>
+                      <th>Match at Apply</th>
+                      <th>Pipeline Stage</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {applications.map((app) => {
+                      const statusMeta = getApplicationStatusMeta(app.status);
+                      return (
+                        <tr key={app.id}>
+                          <td className="font-semibold text-[#1E2638]">{app.opportunityTitle}</td>
+                          <td>{app.companyName}</td>
+                          <td>{formatDate(app.appliedAt)}</td>
+                          <td className="font-semibold text-[#4A5474]">
+                            {Math.round(Number(app.matchPercentAtApply ?? 0))}%
+                          </td>
+                          <td>
+                            <div className="flex flex-col gap-1.5">
+                              <Badge variant={statusMeta.variant}>{statusMeta.label}</Badge>
+                              <StatusStepper status={app.status} />
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
     </PageQueryState>
   );
