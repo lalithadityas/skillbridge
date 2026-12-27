@@ -19,7 +19,6 @@ import Opportunities from '@/pages/student/Opportunities';
 import OpportunityDetails from '@/pages/student/OpportunityDetails';
 import Recommendations from '@/pages/student/Recommendations';
 import Applications from '@/pages/student/Applications';
-import SkillGaps from '@/pages/student/SkillGaps';
 import StudentInternships from '@/pages/student/StudentInternships';
 import StudentSettings from '@/pages/student/StudentSettings';
 
@@ -27,6 +26,8 @@ import CompanyDashboard from '@/pages/company/CompanyDashboard';
 import CompanyProfile from '@/pages/company/CompanyProfile';
 import CompanyOpportunities from '@/pages/company/CompanyOpportunities';
 import CreateOpportunity from '@/pages/company/CreateOpportunity';
+import EditOpportunity from '@/pages/company/EditOpportunity';
+import OpportunityApplicants from '@/pages/company/OpportunityApplicants';
 import Candidates from '@/pages/company/Candidates';
 import CandidateProfile from '@/pages/company/CandidateProfile';
 import CompanyApplications from '@/pages/company/CompanyApplications';
@@ -40,12 +41,14 @@ import SkillStatistics from '@/pages/college/SkillStatistics';
 import IndustryDemand from '@/pages/college/IndustryDemand';
 import SkillGapAnalysis from '@/pages/college/SkillGapAnalysis';
 import RecruitmentAnalytics from '@/pages/college/RecruitmentAnalytics';
+import CollegeFeedback from '@/pages/college/CollegeFeedback';
 import CollegeSettings from '@/pages/college/CollegeSettings';
 
 import AdminDashboard from '@/pages/admin/AdminDashboard';
 import AdminUsers from '@/pages/admin/AdminUsers';
 import AdminVerifications from '@/pages/admin/AdminVerifications';
 import AdminSkills from '@/pages/admin/AdminSkills';
+import AdminDepartments from '@/pages/admin/AdminDepartments';
 import AdminModeration from '@/pages/admin/AdminModeration';
 
 const queryClient = new QueryClient({
@@ -83,9 +86,9 @@ export default function App() {
                   <Route path="/student/opportunities/:id" element={<OpportunityDetails />} />
                   <Route path="/student/recommendations" element={<Recommendations />} />
                   <Route path="/student/applications" element={<Applications />} />
-                  <Route path="/student/skill-gaps" element={<SkillGaps />} />
                   <Route path="/student/internships" element={<StudentInternships />} />
                   <Route path="/student/settings" element={<StudentSettings />} />
+                  <Route path="/student/skill-gaps" element={<Navigate to="/student/opportunities" replace />} />
                 </Route>
               </Route>
 
@@ -95,6 +98,8 @@ export default function App() {
                   <Route path="/company/profile" element={<CompanyProfile />} />
                   <Route path="/company/opportunities" element={<CompanyOpportunities />} />
                   <Route path="/company/opportunities/create" element={<CreateOpportunity />} />
+                  <Route path="/company/opportunities/:id/edit" element={<EditOpportunity />} />
+                  <Route path="/company/opportunities/:id/applicants" element={<OpportunityApplicants />} />
                   <Route path="/company/candidates" element={<Candidates />} />
                   <Route path="/company/candidates/:id" element={<CandidateProfile />} />
                   <Route path="/company/applications" element={<CompanyApplications />} />
@@ -108,11 +113,17 @@ export default function App() {
                   <Route path="/college/dashboard" element={<CollegeDashboard />} />
                   <Route path="/college/profile" element={<CollegeProfile />} />
                   <Route path="/college/students" element={<CollegeStudents />} />
-                  <Route path="/college/skills" element={<SkillStatistics />} />
-                  <Route path="/college/industry-demand" element={<IndustryDemand />} />
-                  <Route path="/college/skill-gaps" element={<SkillGapAnalysis />} />
-                  <Route path="/college/recruitment" element={<RecruitmentAnalytics />} />
+                  <Route path="/college/analytics/availability" element={<SkillStatistics />} />
+                  <Route path="/college/analytics/demand" element={<IndustryDemand />} />
+                  <Route path="/college/analytics/skill-gap" element={<SkillGapAnalysis />} />
+                  <Route path="/college/analytics/funnel" element={<RecruitmentAnalytics />} />
+                  <Route path="/college/feedback" element={<CollegeFeedback />} />
                   <Route path="/college/settings" element={<CollegeSettings />} />
+                  {/* Legacy path aliases */}
+                  <Route path="/college/skills" element={<Navigate to="/college/analytics/availability" replace />} />
+                  <Route path="/college/industry-demand" element={<Navigate to="/college/analytics/demand" replace />} />
+                  <Route path="/college/skill-gaps" element={<Navigate to="/college/analytics/skill-gap" replace />} />
+                  <Route path="/college/recruitment" element={<Navigate to="/college/analytics/funnel" replace />} />
                 </Route>
               </Route>
 
@@ -122,6 +133,7 @@ export default function App() {
                   <Route path="/admin/users" element={<AdminUsers />} />
                   <Route path="/admin/verifications" element={<AdminVerifications />} />
                   <Route path="/admin/skills" element={<AdminSkills />} />
+                  <Route path="/admin/departments" element={<AdminDepartments />} />
                   <Route path="/admin/opportunities" element={<AdminModeration />} />
                 </Route>
               </Route>
