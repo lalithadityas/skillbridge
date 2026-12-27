@@ -59,7 +59,7 @@ export default function Input({
           className={`form-select ${errorClass}`}
           {...rest}
         >
-          <option value="">Select {label || 'an option'}</option>
+          <option value="">{placeholder || `Select ${label || 'an option'}`}</option>
           {options?.map((opt) => (
             <option key={opt.value || opt} value={opt.value || opt}>
               {opt.label || opt}
