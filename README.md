@@ -1,6 +1,6 @@
 <div align="center">
 
-  <img src="assets/logo.png" alt="SkillBridge Logo" width="130" height="130" />
+  <img src="apps/web/public/apple-touch-icon.png" alt="SkillBridge Logo" width="130" height="130" />
 
   # SkillBridge
 
