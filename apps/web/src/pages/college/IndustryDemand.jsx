@@ -1,95 +1,127 @@
-import { TrendingUp, BarChart3, Briefcase } from 'lucide-react';
+import { useState, useMemo } from 'react';
+import { TrendingUp, Briefcase } from 'lucide-react';
+import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
 import { useIndustryDemand } from '@/hooks/useData';
 import PageQueryState from '@/components/shared/PageQueryState';
 import Card, { CardBody } from '@/components/ui/Card';
-import ProgressBar from '@/components/ui/ProgressBar';
 import Badge from '@/components/ui/Badge';
+import EmptyState from '@/components/ui/EmptyState';
 
 export default function IndustryDemand() {
-  const { data, isLoading, isError, error, refetch } = useIndustryDemand();
+  const [opportunityType, setOpportunityType] = useState('');
 
-  const industryDemandedSkills = data?.industryDemandedSkills || [];
-  const skillDemandByIndustry = data?.skillDemandByIndustry || [];
-  const maxDemand = industryDemandedSkills.length
-    ? Math.max(...industryDemandedSkills.map((s) => s.demand))
-    : 1;
-  const maxOpportunities = skillDemandByIndustry.length
-    ? Math.max(...skillDemandByIndustry.map((i) => i.opportunities))
-    : 1;
+  const { data: demand = [], isLoading, isError, error, refetch } = useIndustryDemand({
+    type: opportunityType || undefined,
+  });
+
+  const sorted = useMemo(
+    () => [...demand].sort((a, b) => Number(b.demandPercent) - Number(a.demandPercent)),
+    [demand],
+  );
+
+  const chartData = sorted.slice(0, 12).map((s) => ({
+    name: s.skillName,
+    demand: Number(Number(s.demandPercent).toFixed(1)),
+    postings: s.opportunityCount,
+  }));
 
   return (
-    <PageQueryState isLoading={isLoading} isError={isError} error={error} onRetry={refetch}>
-      <div>
-        <div className="mb-8">
-          <h1 style={{ fontSize: 'var(--text-3xl)', fontWeight: 800 }}>Industry Demand Analytics</h1>
-          <p style={{ color: 'var(--text-secondary)', marginTop: 'var(--space-2)' }}>Track which skills are most demanded by industry</p>
+    <div>
+      <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-extrabold text-slate-900">Industry Skill Demand</h1>
+          <p className="text-sm text-slate-600 mt-1">
+            Platform-wide employer skill requirements aggregated across open opportunities
+          </p>
         </div>
 
-        <Card className="mb-6 animate-fade-in-up"><CardBody>
-          <div className="flex items-center gap-2 mb-6"><TrendingUp size={18} style={{ color: 'var(--primary-600)' }} /><h3 className="card-title">Most Demanded Skills</h3></div>
-          <div className="chart-bar-container">
-            {industryDemandedSkills.map((s) => (
-              <div key={s.name} className="chart-bar-group">
-                <div className="chart-bar-value">{s.demand}%</div>
-                <div className="chart-bar" style={{ height: `${(s.demand / maxDemand) * 100}%` }} />
-                <div className="chart-bar-label">{s.name}</div>
-              </div>
-            ))}
-          </div>
-        </CardBody></Card>
-
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--space-6)' }} className="mb-6">
-          <Card className="animate-fade-in-up delay-1"><CardBody>
-            <div className="flex items-center gap-2 mb-6"><BarChart3 size={18} style={{ color: 'var(--primary-600)' }} /><h3 className="card-title">Demand vs Student Availability</h3></div>
-            <div className="h-bar-chart">
-              {industryDemandedSkills.slice(0, 6).map((s) => (
-                <div key={s.name} className="h-bar-item">
-                  <div className="h-bar-label">{s.name}</div>
-                  <div className="h-bar-track">
-                    <div className="h-bar-fill" style={{ width: `${s.demand}%` }} />
-                  </div>
-                  <div className="h-bar-value">{s.availability}%</div>
-                </div>
-              ))}
-            </div>
-            <div className="flex gap-6 mt-4">
-              <div className="flex items-center gap-2"><div style={{ width: 12, height: 12, borderRadius: 4, background: 'var(--primary-500)' }} /><span className="text-xs text-tertiary">Industry Demand</span></div>
-              <div className="flex items-center gap-2"><div style={{ width: 12, height: 12, borderRadius: 4, background: 'var(--gray-300)' }} /><span className="text-xs text-tertiary">Student Availability</span></div>
-            </div>
-          </CardBody></Card>
-
-          <Card className="animate-fade-in-up delay-2"><CardBody>
-            <div className="flex items-center gap-2 mb-6"><Briefcase size={18} style={{ color: 'var(--primary-600)' }} /><h3 className="card-title">Skill Demand by Industry</h3></div>
-            <div className="flex flex-col gap-4">
-              {skillDemandByIndustry.map((ind) => (
-                <div key={ind.industry} style={{ padding: 'var(--space-4)', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-light)' }}>
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-sm font-semibold">{ind.industry}</span>
-                    <Badge variant="accent">{ind.opportunities} jobs</Badge>
-                  </div>
-                  <div className="text-xs text-tertiary mb-2">Top skill: {ind.topSkill}</div>
-                  <ProgressBar value={ind.demand} showValue={false} height={5} />
-                </div>
-              ))}
-            </div>
-          </CardBody></Card>
+        <div className="tabs">
+          {[
+            { value: '', label: 'All Opportunities' },
+            { value: 'INTERNSHIP', label: 'Internships' },
+            { value: 'PLACEMENT', label: 'Placements' },
+          ].map((t) => (
+            <button
+              key={t.label}
+              type="button"
+              className={`tab ${opportunityType === t.value ? 'active' : ''}`}
+              onClick={() => setOpportunityType(t.value)}
+            >
+              {t.label}
+            </button>
+          ))}
         </div>
-
-        <Card className="animate-fade-in-up delay-3"><CardBody>
-          <h3 className="card-title mb-6">Opportunities by Industry</h3>
-          <div className="chart-bar-container">
-            {skillDemandByIndustry.map((ind) => (
-              <div key={ind.industry} className="chart-bar-group">
-                <div className="chart-bar-value">{ind.opportunities}</div>
-                <div className="chart-bar secondary" style={{ height: `${(ind.opportunities / maxOpportunities) * 100}%` }} />
-                <div className="chart-bar-label" style={{ fontSize: 10 }}>{ind.industry.split('/')[0]}</div>
-              </div>
-            ))}
-          </div>
-        </CardBody></Card>
-
-        <style>{`@media (max-width: 1024px) { div[style*="grid-template-columns: 1fr 1fr"] { grid-template-columns: 1fr !important; } }`}</style>
       </div>
-    </PageQueryState>
+
+      <PageQueryState
+        isLoading={isLoading}
+        isError={isError}
+        error={error}
+        onRetry={refetch}
+        skeleton="cards"
+      >
+        {sorted.length === 0 ? (
+          <EmptyState
+            icon={Briefcase}
+            title="No open opportunity demand data"
+            message="Industry demand analytics will populate as employers publish open opportunities."
+          />
+        ) : (
+          <>
+            <Card className="mb-6">
+              <CardBody>
+                <div className="flex items-center gap-2 mb-5">
+                  <TrendingUp size={18} className="text-indigo-600" />
+                  <h3 className="card-title">Top In-Demand Skills (% of Open Postings)</h3>
+                </div>
+                <div style={{ width: '100%', height: 320 }}>
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={chartData}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
+                      <XAxis dataKey="name" tick={{ fontSize: 12, fill: '#475569' }} />
+                      <YAxis domain={[0, 100]} unit="%" tick={{ fontSize: 12, fill: '#475569' }} />
+                      <Tooltip formatter={(val) => `${val}%`} />
+                      <Bar dataKey="demand" name="Industry Demand %" fill="#3B82F6" radius={[6, 6, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </CardBody>
+            </Card>
+
+            <Card>
+              <CardBody>
+                <h3 className="card-title mb-4">Skill Demand Breakdown</h3>
+                <div className="overflow-x-auto">
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th>Skill Name</th>
+                        <th>Category</th>
+                        <th>Open Postings Requiring</th>
+                        <th>Demand %</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {sorted.map((s) => (
+                        <tr key={s.skillId || s.skillName}>
+                          <td className="font-semibold text-slate-900">{s.skillName}</td>
+                          <td>
+                            <Badge variant="gray">{s.category || 'General'}</Badge>
+                          </td>
+                          <td>{s.opportunityCount}</td>
+                          <td className="font-bold text-blue-700">
+                            {Number(s.demandPercent).toFixed(1)}%
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </CardBody>
+            </Card>
+          </>
+        )}
+      </PageQueryState>
+    </div>
   );
 }
