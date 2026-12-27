@@ -1,7 +1,7 @@
-import { useState, useMemo } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { MapPin, Clock, Search } from 'lucide-react';
-import { useOpportunities, useMasterSkills } from '@/hooks/useData';
+import { MapPin, Clock, Search, CheckCircle2, AlertCircle } from 'lucide-react';
+import { useOpportunities, useStudentProfile } from '@/hooks/useData';
 import PageQueryState from '@/components/shared/PageQueryState';
 import SearchBar from '@/components/ui/SearchBar';
 import FilterDropdown from '@/components/ui/FilterDropdown';
@@ -9,102 +9,189 @@ import SkillBadge from '@/components/ui/SkillBadge';
 import Badge from '@/components/ui/Badge';
 import Button from '@/components/ui/Button';
 import EmptyState from '@/components/ui/EmptyState';
+import VerificationBadge from '@/components/shared/VerificationBadge';
+import Pagination from '@/components/shared/Pagination';
+import DisclaimerBanner from '@/components/shared/DisclaimerBanner';
+import { OPPORTUNITY_MODES, OPPORTUNITY_TYPES } from '@/utils/constants';
+import { formatCurrencyINR, formatDate } from '@/utils/formatters';
 
 export default function Opportunities() {
   const navigate = useNavigate();
-  const opportunitiesQuery = useOpportunities();
-  const masterSkillsQuery = useMasterSkills();
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
-  const [skillFilter, setSkillFilter] = useState([]);
-  const [matchFilter, setMatchFilter] = useState('');
+  const [modeFilter, setModeFilter] = useState('');
+  const [page, setPage] = useState(0);
 
-  const isLoading = opportunitiesQuery.isLoading || masterSkillsQuery.isLoading;
-  const isError = opportunitiesQuery.isError || masterSkillsQuery.isError;
-  const error = opportunitiesQuery.error || masterSkillsQuery.error;
-  const refetch = () => {
-    opportunitiesQuery.refetch();
-    masterSkillsQuery.refetch();
-  };
+  const opportunitiesQuery = useOpportunities({
+    search: search.trim() || undefined,
+    type: typeFilter || undefined,
+    mode: modeFilter || undefined,
+    page,
+    size: 10,
+  });
+  const profileQuery = useStudentProfile();
 
-  const opportunities = opportunitiesQuery.data || [];
-  const allSkills = masterSkillsQuery.data || [];
-
-  const filtered = useMemo(() => {
-    return opportunities.filter((o) => {
-      if (search && !o.title.toLowerCase().includes(search.toLowerCase()) && !o.company.toLowerCase().includes(search.toLowerCase())) return false;
-      if (typeFilter && o.type !== typeFilter) return false;
-      if (skillFilter.length > 0 && !skillFilter.some((s) => o.requiredSkills.includes(s))) return false;
-      if (matchFilter === 'high' && o.matchPercentage < 80) return false;
-      if (matchFilter === 'medium' && (o.matchPercentage < 60 || o.matchPercentage >= 80)) return false;
-      if (matchFilter === 'low' && o.matchPercentage >= 60) return false;
-      return true;
-    });
-  }, [opportunities, search, typeFilter, skillFilter, matchFilter]);
+  const pageData = opportunitiesQuery.data;
+  const opportunities = pageData?.content || [];
+  const pageInfo = pageData?.page;
+  const studentSkillNames = new Set((profileQuery.data?.skills || []).map((s) => s.name));
 
   return (
-    <PageQueryState
-      isLoading={isLoading}
-      isError={isError}
-      error={error}
-      onRetry={refetch}
-      isEmpty={!opportunities.length}
-      emptyProps={{
-        icon: Search,
-        title: 'No opportunities available',
-        message: 'Check back later for new internships and placements.',
-      }}
-    >
-      <div>
-        <div className="mb-8">
-          <h1 style={{ fontSize: 'var(--text-3xl)', fontWeight: 800 }}>Find Your Next Opportunity</h1>
-          <p style={{ color: 'var(--text-secondary)', marginTop: 'var(--space-2)' }}>Discover internships and placements matched to your skills</p>
-        </div>
+    <div>
+      <div className="mb-6">
+        <h1 className="text-3xl font-extrabold text-slate-900">Explore Opportunities</h1>
+        <p className="text-sm text-slate-600 mt-1">
+          Browse open internships and placements with live skill coverage and eligibility checks
+        </p>
+      </div>
 
-        <div className="flex flex-col gap-4 mb-8">
-          <SearchBar value={search} onChange={setSearch} placeholder="Search by role, company or skill..." />
-          <div className="flex flex-wrap gap-3">
-            <FilterDropdown label="Type" options={[{ value: 'Internship', label: 'Internship' }, { value: 'Placement', label: 'Placement' }]} value={typeFilter} onChange={setTypeFilter} />
-            <FilterDropdown label="Skills" options={allSkills.slice(0, 15).map((s) => ({ value: s, label: s }))} value={skillFilter} onChange={setSkillFilter} multi />
-            <FilterDropdown label="Match %" options={[{ value: 'high', label: 'High (80%+)' }, { value: 'medium', label: 'Medium (60-79%)' }, { value: 'low', label: 'Low (<60%)' }]} value={matchFilter} onChange={setMatchFilter} />
-          </div>
-        </div>
+      <DisclaimerBanner className="mb-6" />
 
-        {filtered.length === 0 ? (
-          <EmptyState icon={Search} title="No opportunities found" message="Try adjusting your search or filters to find more opportunities." />
-        ) : (
-          <div className="grid grid-2">
-            {filtered.map((opp, i) => (
-              <div key={opp.id} className={`opportunity-card animate-fade-in-up delay-${Math.min(i + 1, 6)}`}>
+      <div className="flex flex-col gap-4 mb-6">
+        <SearchBar
+          value={search}
+          onChange={(val) => {
+            setSearch(val);
+            setPage(0);
+          }}
+          placeholder="Search by role title, description, or company..."
+        />
+        <div className="flex flex-wrap items-center gap-3">
+          <FilterDropdown
+            label={typeFilter ? `Type: ${typeFilter}` : 'All Types'}
+            options={[{ value: '', label: 'All Types' }, ...OPPORTUNITY_TYPES]}
+            value={typeFilter}
+            onChange={(v) => {
+              setTypeFilter(v);
+              setPage(0);
+            }}
+          />
+          <FilterDropdown
+            label={modeFilter ? `Mode: ${modeFilter}` : 'All Modes'}
+            options={[{ value: '', label: 'All Modes' }, ...OPPORTUNITY_MODES]}
+            value={modeFilter}
+            onChange={(v) => {
+              setModeFilter(v);
+              setPage(0);
+            }}
+          />
+          {(search || typeFilter || modeFilter) && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setSearch('');
+                setTypeFilter('');
+                setModeFilter('');
+                setPage(0);
+              }}
+            >
+              Reset Filters
+            </Button>
+          )}
+        </div>
+      </div>
+
+      <PageQueryState
+        isLoading={opportunitiesQuery.isLoading}
+        isError={opportunitiesQuery.isError}
+        error={opportunitiesQuery.error}
+        onRetry={opportunitiesQuery.refetch}
+        skeleton="cards"
+        isEmpty={!opportunities.length}
+        emptyProps={{
+          icon: Search,
+          title: 'No opportunities found',
+          message: 'Try adjusting your search keywords or filter criteria.',
+        }}
+      >
+        <div className="grid grid-2">
+          {opportunities.map((opp) => {
+            const matchPct = Math.round(Number(opp.matchPercent ?? 0));
+            const reqSkills = opp.requiredSkills || [];
+            const matchedCount = reqSkills.filter((s) => studentSkillNames.has(s.name)).length;
+
+            return (
+              <div key={opp.id} className="opportunity-card">
                 <div className="opportunity-card-header">
-                  <div className="opportunity-logo">{opp.companyInitial}</div>
-                  <div style={{ flex: 1 }}>
-                    <div className="opportunity-card-title">{opp.title}</div>
-                    <div className="opportunity-card-company">{opp.company}</div>
-                    <div className="opportunity-card-meta" style={{ marginTop: 'var(--space-2)' }}>
-                      <span className="opportunity-card-meta-item"><MapPin size={12} /> {opp.location}</span>
-                      <span className="opportunity-card-meta-item"><Clock size={12} /> {opp.deadline}</span>
-                      <Badge variant={opp.type === 'Internship' ? 'blue' : 'accent'}>{opp.type}</Badge>
+                  <div className="opportunity-logo">
+                    {(opp.companyName || 'C').charAt(0).toUpperCase()}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="opportunity-card-title">{opp.title}</span>
+                      {opp.companyVerificationStatus && (
+                        <VerificationBadge status={opp.companyVerificationStatus} />
+                      )}
+                    </div>
+                    <div className="opportunity-card-company">{opp.companyName}</div>
+                    <div className="opportunity-card-meta mt-2">
+                      <span className="opportunity-card-meta-item">
+                        <MapPin size={12} /> {opp.companyLocation || opp.mode || 'Remote'}
+                      </span>
+                      <span className="opportunity-card-meta-item">
+                        <Clock size={12} /> Due {formatDate(opp.applicationDeadline)}
+                      </span>
+                      <Badge variant={opp.type === 'INTERNSHIP' ? 'blue' : 'accent'}>
+                        {opp.type}
+                      </Badge>
+                      {opp.mode && <Badge variant="gray">{opp.mode}</Badge>}
                     </div>
                   </div>
-                  <div className="match-percentage">
-                    <span className={`match-percentage-value match-${opp.matchPercentage >= 80 ? 'high' : opp.matchPercentage >= 60 ? 'medium' : 'low'}`}>{opp.matchPercentage}%</span>
+                  <div className="text-right flex-shrink-0">
+                    <span
+                      className={`match-percentage-value ${
+                        matchPct >= 75 ? 'match-high' : matchPct >= 50 ? 'match-medium' : 'match-low'
+                      }`}
+                    >
+                      {matchPct}%
+                    </span>
+                    <div className="text-xs text-slate-500">
+                      {matchedCount}/{reqSkills.length} skills
+                    </div>
                   </div>
                 </div>
+
                 <div className="flex flex-wrap gap-2">
-                  {opp.requiredSkills.slice(0, 5).map((s) => (
-                    <SkillBadge key={s} skill={s} variant={opp.matchedSkills.includes(s) ? 'matched' : 'missing'} />
+                  {reqSkills.slice(0, 6).map((s) => (
+                    <SkillBadge
+                      key={s.id || s.name}
+                      skill={s.name}
+                      variant={studentSkillNames.has(s.name) ? 'matched' : 'missing'}
+                    />
                   ))}
                 </div>
+
                 <div className="opportunity-card-footer">
-                  <Button variant="outline" size="sm" onClick={() => navigate(`/student/opportunities/${opp.id}`)}>View Details</Button>
-                  <Button variant="primary" size="sm" onClick={() => navigate(`/student/opportunities/${opp.id}`)}>Apply</Button>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-xs font-semibold text-slate-700">
+                      {formatCurrencyINR(opp.stipendAmount)}
+                    </span>
+                    {opp.isEligible === true ? (
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700">
+                        <CheckCircle2 size={13} /> Eligible
+                      </span>
+                    ) : opp.isEligible === false ? (
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700">
+                        <AlertCircle size={13} /> Ineligible
+                      </span>
+                    ) : null}
+                  </div>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={() => navigate(`/student/opportunities/${opp.id}`)}
+                  >
+                    View Details
+                  </Button>
                 </div>
               </div>
-            ))}
-          </div>
-        )}
-      </div>
-    </PageQueryState>
+            );
+          })}
+        </div>
+
+        <Pagination pageInfo={pageInfo} onPageChange={setPage} />
+      </PageQueryState>
+    </div>
   );
 }
