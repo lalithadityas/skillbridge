@@ -1,45 +1,53 @@
-export default function MatchScore({ percentage, size = 120, label = 'Match' }) {
-  const radius = (size - 12) / 2;
+export default function MatchScore({ percentage = 0, size = 120, label = 'Coverage', matchedCount, requiredCount }) {
+  const safePercent = Math.max(0, Math.min(100, Math.round(Number(percentage) || 0)));
+  const radius = (size - 14) / 2;
   const circumference = 2 * Math.PI * radius;
-  const offset = circumference - (percentage / 100) * circumference;
+  const offset = circumference - (safePercent / 100) * circumference;
 
-  const colorClass =
-    percentage >= 80 ? 'var(--success-500)' :
-    percentage >= 60 ? 'var(--warning-500)' :
-    'var(--error-500)';
+  const strokeColor =
+    safePercent >= 75
+      ? '#059669' // Emerald 600
+      : safePercent >= 50
+      ? '#D97706' // Amber 600
+      : '#64748B'; // Slate 500
 
   return (
-    <div className="match-ring" style={{ width: size, height: size }}>
-      <svg width={size} height={size}>
-        <defs>
-          <linearGradient id="matchGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor={colorClass} />
-            <stop offset="100%" stopColor="var(--primary-600)" />
-          </linearGradient>
-        </defs>
-        <circle
-          className="match-ring-bg"
-          cx={size / 2}
-          cy={size / 2}
-          r={radius}
-          fill="none"
-          strokeWidth="8"
-        />
-        <circle
-          className="match-ring-fill"
-          cx={size / 2}
-          cy={size / 2}
-          r={radius}
-          fill="none"
-          strokeWidth="8"
-          strokeDasharray={circumference}
-          strokeDashoffset={offset}
-        />
-      </svg>
-      <div className="match-ring-text">
-        <div className="match-ring-percent">{percentage}%</div>
-        <div className="match-ring-label">{label}</div>
+    <div className="inline-flex flex-col items-center gap-2">
+      <div className="match-ring" style={{ width: size, height: size }}>
+        <svg width={size} height={size} aria-label={`${safePercent}% skill coverage`}>
+          <circle
+            className="match-ring-bg"
+            cx={size / 2}
+            cy={size / 2}
+            r={radius}
+            fill="none"
+            strokeWidth="8"
+          />
+          <circle
+            cx={size / 2}
+            cy={size / 2}
+            r={radius}
+            fill="none"
+            stroke={strokeColor}
+            strokeWidth="8"
+            strokeLinecap="round"
+            strokeDasharray={circumference}
+            strokeDashoffset={offset}
+            style={{ transition: 'stroke-dashoffset 0.7s ease-out' }}
+          />
+        </svg>
+        <div className="match-ring-text">
+          <div className="match-ring-percent" style={{ color: strokeColor }}>
+            {safePercent}%
+          </div>
+          <div className="match-ring-label">{label}</div>
+        </div>
       </div>
+      {typeof matchedCount === 'number' && typeof requiredCount === 'number' && (
+        <p className="text-xs text-secondary text-center">
+          Matches {matchedCount} of {requiredCount} required skills (Coverage only)
+        </p>
+      )}
     </div>
   );
 }
